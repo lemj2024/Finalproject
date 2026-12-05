@@ -46,12 +46,67 @@ readr::write_csv(Demographics_All,"output.csv")
 ```
 
 #Insert Liz Python Code
-```{python}
 
+```{r}
+library(reticulate)
+py_config()
+```
+```{r}
+py_install("pandas")
+```
+
+```{python}
+import pandas as pd
+df = pd.read_csv("Data for Comp Stats Project/ms_2026_gen_2020_blocks.csv", dtype={"GEOID20": str})
+df
+```
+```{python}
+df["GEO_ID"] = df["GEOID20"].str.zfill(15).str[:12]
+df.columns
+```
+```{python}
+vote_columns = ['G26USSDCOL','G26USSIPIN', 'G26USSRHYS', 'GCON01DJOH', 'GCON01LBAU', 'GCON01RKEL',
+       'GCON02DTHO', 'GCON02IFOS', 'GCON02RELL', 'GCON03DCHI', 'GCON03LKIE',
+       'GCON03RGUE', 'GCON04DHUL', 'GCON04IBOY', 'GCON04REZE'
+]
+```
+
+```{python}
+bg_results = (
+    df.groupby("GEO_ID", as_index=False)[vote_columns]
+    .sum()
+)
+```
+
+```{python}
+bg_results.to_csv(
+    "Data for Comp Stats Project/block_group_election_results.csv",
+    index=False)
+```
+
+```{python}
+data = pd.read_csv("/Users/enewman/Downloads/block_group_election_results.csv")
+demodata = pd.read_csv("output.csv")
+demodata.columns
+```
+\
+```{python}
+demodata["GEO_ID"] = demodata["GEO_ID"].str.zfill(21).str[9:]
+```
+
+```{python}
+el_demo = pd.merge(demodata, bg_results, on = "GEO_ID", how = "left")
+el_demo
+```
+```{python}
+el_demo.to_csv(
+    "Data for Comp Stats Project/compiled_data.csv",
+    index=False
+)
 ```
 
 ```{r}
-Merged_data <- read.csv("~/Downloads/compiled_data.csv")
+Merged_data <- read.csv("Data for Comp Stats Project/compiled_data.csv")
 View(Merged_data)
 ```
 
@@ -62,47 +117,30 @@ View(Merged_data)
 ```{r}
 library(dplyr)
 
-senate_votes <- Merged_data |>
-  filter(!is.na(GEO_ID)) |>
-  group_by(GEO_ID) |>
-  summarise(
-    dem_votes = sum(G26USSDCOL, na.rm = TRUE),
-    ind_votes = sum(G26USSIPIN, na.rm = TRUE),
-    rep_votes = sum(G26USSRHYS, na.rm = TRUE),
-    .groups = "drop"
-  ) |>
+Merged_data <- Merged_data |>
   mutate(
-    total_votes = dem_votes + ind_votes + rep_votes,
-    dem_share = dem_votes / total_votes,
-    ind_share = ind_votes / total_votes,
-    rep_share = rep_votes / total_votes
+    total_votes = G26USSDCOL + G26USSIPIN + G26USSRHYS,
+    dem_share = G26USSDCOL / total_votes,
+    ind_share = G26USSIPIN / total_votes,
+    rep_share = G26USSRHYS / total_votes
   )
+View(Merged_data)
 ```
 
-#Attach demographic data
-
-#B02001- race #B19001- household income #B17101- poverty status #B19058- SNAP food stamps
 
 ```{r}
-demographics <- Merged_data |>
-  filter(!is.na(GEO_ID)) |>
-  select(
-    GEO_ID,
-    matches("^B(02001|19001|17101|19058)_\\d+E$"),
-    B25077_001E
-  ) |>
-  distinct(GEO_ID, .keep_all = TRUE)
-
-blockgroup_data <- left_join(senate_votes, demographics, by = "GEO_ID")
+names(Merged_data)
 ```
-
-#Removing first row and making numeric columns
-
 ```{r}
+library(dplyr)
 library(readr)
 
-blockgroup_data <- blockgroup_data |>
-  filter(GEO_ID != "000Geography", total_votes > 0) |>
+blockgroup_data <- Merged_data |>
+  filter(
+    !is.na(GEO_ID),
+    GEO_ID != "000Geography",
+    total_votes > 0
+  ) |>
   mutate(
     across(
       matches("^B(02001|19001|17101|19058)_\\d+E$"),
@@ -111,8 +149,89 @@ blockgroup_data <- blockgroup_data |>
     B25077_001E = parse_number(B25077_001E)
   )
 ```
+```{r}
+names(blockgroup_data)
+```
+
+
+
+
+#Attach demographic data
+
+#B02001- race #B19001- household income #B17101- poverty status #B19058- SNAP food stamps
+
+```{r}
+#demographics <- Merged_data |>
+  #filter(!is.na(GEO_ID)) |>
+  #select(
+    #GEO_ID,
+    #matches("^B(02001|19001|17101|19058)_\\d+E$"),
+    #B25077_001E
+  #) |>
+  #distinct(GEO_ID, .keep_all = TRUE)
+
+#blockgroup_data <- left_join(senate_votes, demographics, by = "GEO_ID")
+```
+
+#Removing first row and making numeric columns
+
+```{r}
+library(dplyr)
+
+blockgroup_data <- Merged_data |>
+  filter(
+    !is.na(GEO_ID),
+    GEO_ID != "000Geography",
+    total_votes > 0
+  )
+```
+
+
+
 
 #Calculating Proportions
+
+```{r}
+sapply(
+  blockgroup_data[c(
+    "B02001_001E",
+    "B02001_002E",
+    "B02001_003E",
+    "B02001_005E",
+    "B17101_001E",
+    "B17101_002E",
+    "B19058_001E",
+    "B19058_002E"
+  )],
+  class
+)
+```
+```{r}
+library(readr)
+
+blockgroup_data <- blockgroup_data |>
+  mutate(
+    across(
+      c(
+        B02001_001E, B02001_002E, B02001_003E, B02001_005E,
+        B17101_001E, B17101_002E,
+        B19058_001E, B19058_002E
+      ),
+      parse_number
+    )
+  )
+```
+
+```{r}
+sapply(
+  blockgroup_data[c(
+    "B02001_001E", "B02001_002E", "B02001_003E",
+    "B02001_005E", "B17101_001E", "B17101_002E",
+    "B19058_001E", "B19058_002E"
+  )],
+  class
+)
+```
 
 ```{r}
 blockgroup_data <- blockgroup_data |>
@@ -132,22 +251,32 @@ blockgroup_data <- blockgroup_data |>
   mutate(
     B25077_001E = ifelse(B25077_001E < 0, NA, B25077_001E)
   )
+
+View(blockgroup_data)
 ```
 
 #Train/test split- not done yet
 
 ```{r}
-set.seed(154)
-train_id <- sample(1:nrow(Merged_data), round(0.8 * nrow(Merged_data)))
-train <- Merged_data[train_id, ]
-test <- Merged_data[-train_id, ]
+#set.seed(154)
+#train_id <- sample(1:nrow(Merged_data), round(0.8 * nrow(Merged_data)))
+#train <- Merged_data[train_id, ]
+#test <- Merged_data[-train_id, ]
 
-x_train <- model.matrix(G26USSDCOL ~ ., train)[, -1]
-y_train <- train$G26USSDCOL
+#x_train <- model.matrix(G26USSDCOL ~ ., train)[, -1]
+#y_train <- train$G26USSDCOL
 
-x_test <- model.matrix(G26USSDCOL ~ ., test)[, -1]
-y_test <- test$G26USSDCOL
+#x_test <- model.matrix(G26USSDCOL ~ ., test)[, -1]
+#y_test <- test$G26USSDCOL
 ```
+```{r}
+library(tidymodels)
+testing_split <- blockgroup_data |>
+  initial_split(prop = 0.75)
+train_data = training(testing_split)
+testing_data = testing(testing_split)
+```
+
 
 ```{r}
 library(glmnet)
