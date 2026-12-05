@@ -5,21 +5,21 @@ editor: visual
 ---
 
 #Downloading and Merging Datasets
+
 ```{r}
-race_ethnicity<- read.csv("~/Downloads/OneDrive_1_12-4-2026/Race and Ethnicity Data CSV.csv")
+race_ethnicity<- read.csv("Data for Comp Stats Project/Race and Ethnicity Data CSV.csv")
 View(race_ethnicity)
-household_income <- read.csv("~/Downloads/OneDrive_1_12-4-2026/Household Income Data.csv")
+household_income <- read.csv("Data for Comp Stats Project/Household Income Data.csv")
 View(household_income)
-poverty_status <- read.csv("~/Downloads/OneDrive_1_12-4-2026/Poverty status.csv")
+poverty_status <- read.csv("Data for Comp Stats Project/Poverty status.csv")
 View(poverty_status)
-SNAP <- read.csv("~/Downloads/OneDrive_1_12-4-2026/SNAP_Welfare.csv")
+SNAP <- read.csv("Data for Comp Stats Project/SNAP_Welfare.csv")
 View(SNAP)
-Median_housing <- read.csv("~/Downloads/OneDrive_1_12-4-2026/Median Housing Value .csv")
+Median_housing <- read.csv("Data for Comp Stats Project/Median Housing Value .csv")
 View(Median_housing)
 ```
 
-ANES_MQ <- merge(ANES_all, MQ, by = "year")
-View(ANES_MQ)
+ANES_MQ \<- merge(ANES_all, MQ, by = "year") View(ANES_MQ)
 
 ```{r}
 merge1 <- merge(race_ethnicity, household_income, by = "GEO_ID")
@@ -46,34 +46,19 @@ readr::write_csv(Demographics_All,"output.csv")
 ```
 
 #Insert Liz Python Code
+```{python}
+
+```
+
 ```{r}
 Merged_data <- read.csv("~/Downloads/compiled_data.csv")
 View(Merged_data)
 ```
 
-#Field Name   Description
-#GEOID20      Unique Block Identifier
-#STATEFP      State FIPS Code
-#COUNTYFP     County FIPS Code
-#PRECINCTID   Precinct Identifier
-#VAP_MOD      Modified Voting Age Population
-#G26USSDCOL   U.S. Senate-:-Scott Colom-:-DEM-:-NO DISTRICT
-#G26USSIPIN   U.S. Senate-:-Ty Pinkins-:-IND-:-NO DISTRICT
-#G26USSRHYS   U.S. Senate-:-Cindy Hyde-Smith-:-REP-:-NO DISTRICT
-#GCON01DJOH   U.S. House-:-Cliff Johnson-:-DEM-:-1
-#GCON01LBAU   U.S. House-:-Johnny Baucom-:-LIB-:-1
-#GCON01RKEL   U.S. House-:-Trent Kelly-:-REP-:-1
-#GCON02DTHO   U.S. House-:-Bennie G. Thompson-:-DEM-:-2
-#GCON02IFOS   U.S. House-:-Bennie Foster-:-IND-:-2
-#GCON02RELL   U.S. House-:-Ron Eller-:-REP-:-2
-#GCON03DCHI   U.S. House-:-Michael A. Chiaradio-:-DEM-:-3
-#GCON03LKIE   U.S. House-:-Erik Kiehle-:-LIB-:-3
-#GCON03RGUE   U.S. House-:-Michael Guest-:-REP-:-3
-#GCON04DHUL   U.S. House-:-Jeffrey Hulum III-:-DEM-:-4
-#GCON04IBOY   U.S. House-:-Carl Boyanton-:-IND-:-4
-#GCON04REZE   U.S. House-:-Mike Ezell-:-REP-:-4
+#Field Name Description #GEOID20 Unique Block Identifier #STATEFP State FIPS Code #COUNTYFP County FIPS Code #PRECINCTID Precinct Identifier #VAP_MOD Modified Voting Age Population #G26USSDCOL U.S. Senate-:-Scott Colom-:-DEM-:-NO DISTRICT #G26USSIPIN U.S. Senate-:-Ty Pinkins-:-IND-:-NO DISTRICT #G26USSRHYS U.S. Senate-:-Cindy Hyde-Smith-:-REP-:-NO DISTRICT #GCON01DJOH U.S. House-:-Cliff Johnson-:-DEM-:-1 #GCON01LBAU U.S. House-:-Johnny Baucom-:-LIB-:-1 #GCON01RKEL U.S. House-:-Trent Kelly-:-REP-:-1 #GCON02DTHO U.S. House-:-Bennie G. Thompson-:-DEM-:-2 #GCON02IFOS U.S. House-:-Bennie Foster-:-IND-:-2 #GCON02RELL U.S. House-:-Ron Eller-:-REP-:-2 #GCON03DCHI U.S. House-:-Michael A. Chiaradio-:-DEM-:-3 #GCON03LKIE U.S. House-:-Erik Kiehle-:-LIB-:-3 #GCON03RGUE U.S. House-:-Michael Guest-:-REP-:-3 #GCON04DHUL U.S. House-:-Jeffrey Hulum III-:-DEM-:-4 #GCON04IBOY U.S. House-:-Carl Boyanton-:-IND-:-4 #GCON04REZE U.S. House-:-Mike Ezell-:-REP-:-4
 
 #Creating one observation per block group
+
 ```{r}
 library(dplyr)
 
@@ -96,10 +81,8 @@ senate_votes <- Merged_data |>
 
 #Attach demographic data
 
-#B02001- race
-#B19001- household income
-#B17101- poverty status
-#B19058- SNAP food stamps
+#B02001- race #B19001- household income #B17101- poverty status #B19058- SNAP food stamps
+
 ```{r}
 demographics <- Merged_data |>
   filter(!is.na(GEO_ID)) |>
@@ -114,6 +97,7 @@ blockgroup_data <- left_join(senate_votes, demographics, by = "GEO_ID")
 ```
 
 #Removing first row and making numeric columns
+
 ```{r}
 library(readr)
 
@@ -129,6 +113,7 @@ blockgroup_data <- blockgroup_data |>
 ```
 
 #Calculating Proportions
+
 ```{r}
 blockgroup_data <- blockgroup_data |>
   mutate(
@@ -149,11 +134,8 @@ blockgroup_data <- blockgroup_data |>
   )
 ```
 
-
-
-
-
 #Train/test split- not done yet
+
 ```{r}
 set.seed(154)
 train_id <- sample(1:nrow(Merged_data), round(0.8 * nrow(Merged_data)))
@@ -170,5 +152,3 @@ y_test <- test$G26USSDCOL
 ```{r}
 library(glmnet)
 ```
-
-
