@@ -258,26 +258,58 @@ View(blockgroup_data)
 #Train/test split- not done yet
 
 ```{r}
-#set.seed(154)
-#train_id <- sample(1:nrow(Merged_data), round(0.8 * nrow(Merged_data)))
-#train <- Merged_data[train_id, ]
-#test <- Merged_data[-train_id, ]
-
-#x_train <- model.matrix(G26USSDCOL ~ ., train)[, -1]
-#y_train <- train$G26USSDCOL
-
-#x_test <- model.matrix(G26USSDCOL ~ ., test)[, -1]
-#y_test <- test$G26USSDCOL
-```
-```{r}
 library(tidymodels)
 testing_split <- blockgroup_data |>
   initial_split(prop = 0.75)
 train_data = training(testing_split)
 testing_data = testing(testing_split)
 ```
+#Exploratory Data Analysis
+```{r}
+View(blockgroup_data)
+```
+
+```{r}
+ggplot(blockgroup_data, aes(x=dem_share)) +
+  geom_histogram(
+    bins = 30,
+    fill = "blue",
+    color = "white"
+  ) +
+  labs(
+    title = "Distribution of Colom's Vote Share Across Block Groups",
+    x = "Colom Vote Share",
+    y = "Number of Block Groups") +
+  theme_minimal()
+  )
+```
 
 
 ```{r}
-library(glmnet)
+library(ggplot2)
+
+ggplot(blockgroup_data,
+       aes(x=pct_white_alone, y=dem_share)) +
+  geom_point(alpha=0.5, color = "blue")+
+  geom_smooth(method="lm",se=TRUE,color="red")+
+  labs(
+    title = "White Population Share versus Democratic Senate Vote Share",
+    subtitle = "Mississippi block groups, 2026",
+    x = "Population Proportion Identifying as White",
+    y = "Scott Colom's Share of Senate Votes") +
+  theme_minimal()
+```
+```{r}
+library(ggplot2)
+
+ggplot(blockgroup_data,
+       aes(x=pct_black_or_african_american_alone, y=dem_share)) +
+  geom_point(alpha=0.5, color = "blue")+
+  geom_smooth(method="lm",se=TRUE,color="red")+
+  labs(
+    title = "White Population Share versus Democratic Senate Vote Share",
+    subtitle = "Mississippi block groups, 2026",
+    x = "Population Proportion Identifying as Black or African American",
+    y = "Scott Colom's Share of Senate Votes") +
+  theme_minimal()
 ```
