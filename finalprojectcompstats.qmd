@@ -89,7 +89,7 @@ data = pd.read_csv("/Users/enewman/Downloads/block_group_election_results.csv")
 demodata = pd.read_csv("output.csv")
 demodata.columns
 ```
-\
+
 ```{python}
 demodata["GEO_ID"] = demodata["GEO_ID"].str.zfill(21).str[9:]
 ```
@@ -98,6 +98,14 @@ demodata["GEO_ID"] = demodata["GEO_ID"].str.zfill(21).str[9:]
 el_demo = pd.merge(demodata, bg_results, on = "GEO_ID", how = "left")
 el_demo
 ```
+
+```{python}
+election_2024= pd.read_csv("/Users/enewman/Downloads/ms_2024_gen_2020_blocks_csv/ms_2024_gen_2020_blocks.csv", dtype={"GEOID20": str})
+election_2024
+```
+
+
+
 ```{python}
 el_demo.to_csv(
     "Data for Comp Stats Project/compiled_data.csv",
@@ -264,6 +272,8 @@ testing_split <- blockgroup_data |>
 train_data = training(testing_split)
 testing_data = testing(testing_split)
 ```
+
+
 #Exploratory Data Analysis
 ```{r}
 View(blockgroup_data)
