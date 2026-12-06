@@ -8,37 +8,37 @@ editor: visual
 
 ```{r}
 race_ethnicity<- read.csv("Data for Comp Stats Project/Race and Ethnicity Data CSV.csv")
-View(race_ethnicity)
+#View(race_ethnicity)
 household_income <- read.csv("Data for Comp Stats Project/Household Income Data.csv")
-View(household_income)
+#View(household_income)
 poverty_status <- read.csv("Data for Comp Stats Project/Poverty status.csv")
 View(poverty_status)
 SNAP <- read.csv("Data for Comp Stats Project/SNAP_Welfare.csv")
-View(SNAP)
+#View(SNAP)
 Median_housing <- read.csv("Data for Comp Stats Project/Median Housing Value .csv")
-View(Median_housing)
+#View(Median_housing)
 ```
 
 ANES_MQ \<- merge(ANES_all, MQ, by = "year") View(ANES_MQ)
 
 ```{r}
 merge1 <- merge(race_ethnicity, household_income, by = "GEO_ID")
-View(merge1)
+#View(merge1)
 ```
 
 ```{r}
 merge2 <-merge(merge1, poverty_status, by = "GEO_ID")
-View(merge2)
+#View(merge2)
 ```
 
 ```{r}
 merge3 <-merge(merge2, SNAP, by = "GEO_ID")
-View(merge3)
+#View(merge3)
 ```
 
 ```{r}
 Demographics_All <-merge(merge3, Median_housing, by = "GEO_ID")
-View(Demographics_All)
+#View(Demographics_All)
 ```
 
 ```{r}
@@ -85,7 +85,7 @@ bg_results.to_csv(
 ```
 
 ```{python}
-data = pd.read_csv("/Users/enewman/Downloads/block_group_election_results.csv")
+data = pd.read_csv("Data for Comp Stats Project/block_group_election_results.csv")
 demodata = pd.read_csv("output.csv")
 demodata.columns
 ```
@@ -100,10 +100,57 @@ el_demo
 ```
 
 ```{python}
-election_2024= pd.read_csv("/Users/enewman/Downloads/ms_2024_gen_2020_blocks_csv/ms_2024_gen_2020_blocks.csv", dtype={"GEOID20": str})
+election_2024= pd.read_csv("Data for Comp Stats Project/ms_2024_gen_2020_blocks.csv", dtype={"GEOID20": str})
 election_2024
 ```
 
+```{python}
+election_2024["GEO_ID"] = election_2024["GEOID20"].str.zfill(15).str[:12]
+election_2024
+```
+```{python}
+vote_columns = ['G24PRECTER',
+       'G24PREDHAR', 'G24PREGSTE', 'G24PRELOLI', 'G24PREOAYY', 'G24PREOCRU',
+       'G24PREOKEN', 'G24PREOSON', 'G24PRERTRU', 'G24USSDPIN', 'G24USSRWIC',
+       'GSC1P3NBRA', 'GSC1P3NCAR', 'GSC1P3NJAM', 'GSC1P3NKIT', 'GSC1P3NROB',
+       'GSC2P2NBEA', 'GSC2P2NSUL', 'GSC3P1NCHA', 'GSC3P2NMAX', 'GCON01DBLA',
+       'GCON01RKEL', 'GCON02DTHO', 'GCON02RELL', 'GCON03RGUE', 'GCON04DRAY',
+       'GCON04REZE']
+
+bg_2024 = (
+    election_2024.groupby("GEO_ID", as_index=False)[vote_columns]
+    .sum()
+)
+bg_2024
+```
+
+
+```{python}
+bg_2024["votetotal24"] = bg_2024["G24PRECTER"] + bg_2024["G24PREDHAR"] + bg_2024["G24PREGSTE"] + bg_2024["G24PRELOLI"] +bg_2024["G24PREOAYY"] + bg_2024["G24PREOCRU"]+ bg_2024["G24PREOKEN"] + bg_2024["G24PREOSON"] + bg_2024["G24PRERTRU"]
+```
+
+```{python}
+bg_2024["harris24"] = bg_2024["G24PREDHAR"]/bg_2024["votetotal24"]
+bg_2024["trump24"] = bg_2024["G24PRERTRU"]/bg_2024["votetotal24"]
+```
+
+```{python}
+bg_2024 = bg_2024.drop(['G24PRECTER', 'G24PREDHAR', 'G24PREGSTE', 'G24PRELOLI',
+       'G24PREOAYY', 'G24PREOCRU', 'G24PREOKEN', 'G24PREOSON', 'G24PRERTRU',
+       'G24USSDPIN', 'G24USSRWIC', 'GSC1P3NBRA', 'GSC1P3NCAR', 'GSC1P3NJAM',
+       'GSC1P3NKIT', 'GSC1P3NROB', 'GSC2P2NBEA', 'GSC2P2NSUL', 'GSC3P1NCHA',
+       'GSC3P2NMAX', 'GCON01DBLA', 'GCON01RKEL', 'GCON02DTHO', 'GCON02RELL',
+       'GCON03RGUE', 'GCON04DRAY', 'GCON04REZE'], axis=1)
+```
+
+```{python}
+bg_2024.columns
+```
+
+```{python}
+el_demo = pd.merge(el_demo, bg_2024, on = "GEO_ID", how = "left")
+el_demo.columns
+```
 
 
 ```{python}
@@ -115,7 +162,7 @@ el_demo.to_csv(
 
 ```{r}
 Merged_data <- read.csv("Data for Comp Stats Project/compiled_data.csv")
-View(Merged_data)
+#View(Merged_data)
 ```
 
 #Field Name Description #GEOID20 Unique Block Identifier #STATEFP State FIPS Code #COUNTYFP County FIPS Code #PRECINCTID Precinct Identifier #VAP_MOD Modified Voting Age Population #G26USSDCOL U.S. Senate-:-Scott Colom-:-DEM-:-NO DISTRICT #G26USSIPIN U.S. Senate-:-Ty Pinkins-:-IND-:-NO DISTRICT #G26USSRHYS U.S. Senate-:-Cindy Hyde-Smith-:-REP-:-NO DISTRICT #GCON01DJOH U.S. House-:-Cliff Johnson-:-DEM-:-1 #GCON01LBAU U.S. House-:-Johnny Baucom-:-LIB-:-1 #GCON01RKEL U.S. House-:-Trent Kelly-:-REP-:-1 #GCON02DTHO U.S. House-:-Bennie G. Thompson-:-DEM-:-2 #GCON02IFOS U.S. House-:-Bennie Foster-:-IND-:-2 #GCON02RELL U.S. House-:-Ron Eller-:-REP-:-2 #GCON03DCHI U.S. House-:-Michael A. Chiaradio-:-DEM-:-3 #GCON03LKIE U.S. House-:-Erik Kiehle-:-LIB-:-3 #GCON03RGUE U.S. House-:-Michael Guest-:-REP-:-3 #GCON04DHUL U.S. House-:-Jeffrey Hulum III-:-DEM-:-4 #GCON04IBOY U.S. House-:-Carl Boyanton-:-IND-:-4 #GCON04REZE U.S. House-:-Mike Ezell-:-REP-:-4
@@ -132,7 +179,7 @@ Merged_data <- Merged_data |>
     ind_share = G26USSIPIN / total_votes,
     rep_share = G26USSRHYS / total_votes
   )
-View(Merged_data)
+#View(Merged_data)
 ```
 
 
@@ -260,7 +307,7 @@ blockgroup_data <- blockgroup_data |>
     B25077_001E = ifelse(B25077_001E < 0, NA, B25077_001E)
   )
 
-View(blockgroup_data)
+#View(blockgroup_data)
 ```
 
 #Train/test split- not done yet
@@ -276,7 +323,7 @@ testing_data = testing(testing_split)
 
 #Exploratory Data Analysis
 ```{r}
-View(blockgroup_data)
+#View(blockgroup_data)
 ```
 
 ```{r}
@@ -291,7 +338,6 @@ ggplot(blockgroup_data, aes(x=dem_share)) +
     x = "Colom Vote Share",
     y = "Number of Block Groups") +
   theme_minimal()
-  )
 ```
 
 
@@ -323,3 +369,49 @@ ggplot(blockgroup_data,
     y = "Scott Colom's Share of Senate Votes") +
   theme_minimal()
 ```
+```{r}
+names(blockgroup_data)
+```
+
+
+```{r}
+library(ggplot2)
+
+ggplot(blockgroup_data,
+       aes(x=harris24, y=dem_share)) +
+  geom_point(alpha=0.5, color = "blue")+
+  geom_smooth(method="lm",se=TRUE,color="red")+
+  labs(
+    title = "Proportion of Votes for Scott Colom by Proportion of Votes for Harris in 2024",
+    subtitle = "Mississippi block groups, 2026",
+    x = "Proportion of Votes for Harris in 2024",
+    y = "Scott Colom's Share of Senate Votes") +
+  theme_minimal()
+```
+```{r}
+harris_lm <- lm(dem_share~harris24, data = blockgroup_data)
+summary(harris_lm)
+```
+```{r}
+ggplot(blockgroup_data,
+       aes(x=pct_food_stamps, y=dem_share)) +
+  geom_point(alpha=0.5, color = "blue")+
+  labs(
+    title = "Votes for Scott Colom by Proportion on Federal Assistance",
+    subtitle = "Mississippi block groups, 2026",
+    x = "Proportion of Residents on Federal Assistance",
+    y = "Scott Colom's Share of Senate Votes") +
+  theme_minimal()
+```
+```{r}
+ggplot(blockgroup_data,
+       aes(x=pct_below_poverty_level, y=dem_share)) +
+  geom_point(alpha=0.5, color = "blue")+
+  labs(
+    title = "Votes for Scott Colom by Proportion of Residents below Poverty Line",
+    subtitle = "Mississippi block groups, 2026",
+    x = "Proportion of Residents Below Poverty Line",
+    y = "Scott Colom's Share of Senate Votes") +
+  theme_minimal()
+```
+
