@@ -1,10 +1,15 @@
 ---
 title: "Project_compstats"
-format: html
+format: pdf
 editor: visual
 ---
+#Introduction...
+"The midterm results were contrary to what many policymakers expected, especially in terms of demographics. After the dismantling of the Voting Rights Act, Republican policymakers, many in southern states, relied heavily on gerrymandering leading up to the 2026 midterms. However, results show that voting patterns by demographics were wildly misestimated. Republican lawmakers relied on 2024 election data to draw new district boundaries, but those estimations did not hold true. This major shift in demographic voting patterns has thus motivated us to ask the question: how can we predict the results of the Senate election in Mississippi using census block group data on demographic characteristics and results of the 2024 presidential election?"
 
-#Downloading and Merging Datasets
+#Data and Methods
+
+##Data Preparation...
+[explanation of what data 
 
 ```{r}
 race_ethnicity<- read.csv("Data for Comp Stats Project/Race and Ethnicity Data CSV.csv")
@@ -12,14 +17,12 @@ race_ethnicity<- read.csv("Data for Comp Stats Project/Race and Ethnicity Data C
 household_income <- read.csv("Data for Comp Stats Project/Household Income Data.csv")
 #View(household_income)
 poverty_status <- read.csv("Data for Comp Stats Project/Poverty status.csv")
-View(poverty_status)
+#View(poverty_status)
 SNAP <- read.csv("Data for Comp Stats Project/SNAP_Welfare.csv")
 #View(SNAP)
 Median_housing <- read.csv("Data for Comp Stats Project/Median Housing Value .csv")
 #View(Median_housing)
 ```
-
-ANES_MQ \<- merge(ANES_all, MQ, by = "year") View(ANES_MQ)
 
 ```{r}
 merge1 <- merge(race_ethnicity, household_income, by = "GEO_ID")
@@ -310,17 +313,6 @@ blockgroup_data <- blockgroup_data |>
 #View(blockgroup_data)
 ```
 
-#Train/test split- not done yet
-
-```{r}
-library(tidymodels)
-testing_split <- blockgroup_data |>
-  initial_split(prop = 0.75)
-train_data = training(testing_split)
-testing_data = testing(testing_split)
-```
-
-
 #Exploratory Data Analysis
 ```{r}
 #View(blockgroup_data)
@@ -363,7 +355,7 @@ ggplot(blockgroup_data,
   geom_point(alpha=0.5, color = "blue")+
   geom_smooth(method="lm",se=TRUE,color="red")+
   labs(
-    title = "White Population Share versus Democratic Senate Vote Share",
+    title = "Black Population Share versus Democratic Senate Vote Share",
     subtitle = "Mississippi block groups, 2026",
     x = "Population Proportion Identifying as Black or African American",
     y = "Scott Colom's Share of Senate Votes") +
@@ -415,3 +407,138 @@ ggplot(blockgroup_data,
   theme_minimal()
 ```
 
+#Models
+
+##Method 1- Multiple Linear Regression using LASSO variable selection
+
+```{r}
+library(glmnet)
+library(tidymodels)
+
+lasso_data <- blockgroup_data |>
+  select(
+    dem_share,
+    harris24,
+    pct_white_alone,
+    pct_black_or_african_american_alone,
+    pct_asian_alone,
+    pct_below_poverty_level,
+    pct_food_stamps
+  ) |>
+  na.omit()
+
+set.seed(154)
+
+testing_split <- lasso_data |>
+  initial_split(prop = 0.75)
+train_data = training(testing_split)
+testing_data = testing(testing_split)
+
+y_train <- train_data$dem_share
+x_train <- model.matrix(
+  dem_share ~ .,
+  data = train_data
+)[, -1]
+
+lasso_cv <- cv.glmnet(
+  x_train,
+  y_train,
+  alpha =1,
+  family = "gaussian"
+)
+
+lasso_cv$lambda.min
+
+coef(lasso_cv, s = "lambda.min")
+```
+After using LASSO variable selection, we can see which predictors now have non-zero LASSO coefficients
+```{r}
+lasso_coefs <- coef(lasso_cv, s = "lambda.min")
+new_variables <- rownames(lasso_coefs)[
+  as.vector(lasso_coefs) != 0
+]
+new_variables <- setdiff(new_variables, "(Intercept)")
+new_variables
+```
+
+As shown by the fact that all variables remain, LASSO retained all six predictors at the selected penalty level, showing that non were reduced to zero during variable selection. We will therefore keep all variables when running the multiple linear regression, but retaining predictors still does not ensure that each predictor is linearly independent from another.
+
+```{r}
+MLR_lasso1 <- lm(dem_share ~ harris24 + pct_black_or_african_american_alone + pct_white_alone + pct_asian_alone + pct_food_stamps + pct_below_poverty_level, data = train_data)
+summary(MLR_lasso1)
+```
+
+According to the first MLR model, holding all other variables constant, a one percentage point increase in Harris' vote share for 2024 is associated with around a 0.9799 percentage point increase in Colom's predicted vote share for 2026. Harris vote share is a powerful predictor in this model, largely contributing to the adjusted R-squared of 0.9801, or that the model explains 97.97 percent of the variation in dem_share. As for the other predictors, holding other variables constant, a one percentage point increase in Black population share is associated with around a 0.0764 percentage point decrease in Colom's predicted vote share, and a one percentage point increase in White population share is associated with around a 0.082 percentage point decrease. The negative relationship between Black population and vote share for Colom contradicts our hypothesis that the two would be positively correlated, but it is important to note that these figures represent conditional relationships. If Harris24 already captures the majority of variation in Colom's vote share for 2026, and racial composition of voters is associated with prior democrat voting patterns, then the variation also accounted for by Black population share does not show up in the model. A one percentage point increase in Asian population share, on the other hand, is associated with around a 0.101 percentage point increase in vote share for Colom. For every one percentage point increase in percent of food stamps and poverty, both are associated with around a 0.017 or 0.019 percentage point decrease in vote share for Colom. All six predictors show statistical significance, with harris24, percent Black, percent White, and percent Asian being especially well below the alpha threshold of 0.05.
+
+Even though LASSO kept all variables, we should still investigate the multicollinearity of the model:
+
+```{r}
+library(car)
+
+vif(MLR_lasso1)
+```
+In interpreting VIF results, values below 5 are generally acceptable, and values above 10 are often significant causes for concern of multicollinearity. Both Black and White population signal high levels of multicollinearity with VIF values around 13.9, while all other predictor VIFs are relatively low. In order to account for this high level of multicollinearity, we will remove White population share in our second multiple linear regression model.
+
+```{r}
+MLR_lasso2 <- lm(dem_share ~ harris24 + pct_black_or_african_american_alone + pct_asian_alone + pct_food_stamps + pct_below_poverty_level, data = train_data)
+summary(MLR_lasso2)
+```
+Interestingly, when we remove White population share from the model, Black population share  population share on food stamps become statistically insignificant. For Black population share, the coefficient importantly now represents its association with the Democratic vote share in 2026 without controlling for the White population share.
+
+Now, let's evaluate the models on the test data.
+
+```{r}
+#Predictions
+pred1 <- predict(MLR_lasso1, newdata = testing_data)
+pred2 <- predict(MLR_lasso2, newdata = testing_data)
+
+#RMSE
+rmse_vec(testing_data$dem_share, pred1)
+rmse_vec(testing_data$dem_share, pred2)
+
+#R-squared
+rsq_vec(testing_data$dem_share, pred1)
+rsq_vec(testing_data$dem_share, pred2)
+```
+Based on these outputs, we can see the first multiple linear regression model with White population share performed slightly better on the test data and also explains slightly more of the variation in the Democratic vote share in the test set than the second model. Therefore, even though Black and White population vote share display multicollinearity, removing one does not improve the predictive performance or error in the model.
+
+###Random Forest and Bagging
+
+```{r}
+library(randomForest)
+
+set.seed(154)
+
+rf_votes <- randomForest(dem_share ~ .,
+                         data = train_data,
+                         importance = TRUE)
+
+yhat.rf <- predict(
+  rf_votes, 
+  newdata = testing_data)
+
+#Test RMSE
+sqrt(mean((yhat.rf -testing_data$dem_share)^2))
+```
+
+The test root mean squared error for the random forest model with the default number of predictors in around 0.0337, which is lower than both previous multiple linear regression models. The RMSE for the MLR model with White population share of votes was around 0.0368, and without White population share was around 0.0374, so a new RMSE of 0.0337 is a substantial improvement in prediction error from multiple linear regression. These results suggest that allowing for nonlinear relationships and interactions between previous election results and demographic predictors may improve predictive power for Democratic vote share across census groups.
+
+```{r}
+library(randomForest)
+
+set.seed(154)
+
+rf_votes <- randomForest(dem_share ~ .,
+                         mtry = 6,
+                         data = train_data,
+                         importance = TRUE)
+
+yhat.rf <- predict(
+  rf_votes, 
+  newdata = testing_data)
+
+#Test RMSE
+sqrt(mean((yhat.rf -testing_data$dem_share)^2))
+```
+
+When we reduce random forests to bagging by setting mtry equal to the number of predictors in the model, we get an even lower RMSE of around 0.0304. Bagging removes the random predictor selection component of random forests because the model now considers all predictors at every split, which for this test data, results in more accurate predictions that randomly selecting predictors to consider at each split.
