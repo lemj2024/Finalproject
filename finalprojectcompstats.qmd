@@ -9,8 +9,10 @@ editor: visual
 #Data and Methods
 
 ##Data Preparation...
-[explanation of what data 
 
+[documentation of how datasets were combined(partially in python)]
+
+[explanation of data cleaning, transformations, and preprocessing]
 ```{r}
 race_ethnicity<- read.csv("Data for Comp Stats Project/Race and Ethnicity Data CSV.csv")
 #View(race_ethnicity)
@@ -409,7 +411,11 @@ ggplot(blockgroup_data,
 
 #Models
 
+LASSO is a method that can perform both shrinkage and variable selection in order to minimize prediction error and penalize the absolute size of regression coefficients. In predicting the democratic vote share for Scott Colom in the 2026 Mississippi midterms, LASSO is helpful because we have multiple demographic predictors that may be correlated. Therefore, we want to determine which are most prominant in predicting democratic vote share while minimizing error. LASSO provides an opportunity to both reduce model complexity from our six variables and potentially limit overfitting.
+
 ##Method 1- Multiple Linear Regression using LASSO variable selection
+
+Train/test split explanation: For the train/test split, we used a 75/25 ratio to both retain enough observations to train the LASSO regression model while also keeping a quarter aside to evaluate predictive performance. Initial_split also randomly puts observations in training or testing data so there is a representative selection of all block groups rather than directly pulling from one group for the test and another for the train. We perform a train/test split ultimately to increase the model's generalizability so it is not tested on the same data that was used to fit the model.
 
 ```{r}
 library(glmnet)
@@ -503,6 +509,8 @@ rsq_vec(testing_data$dem_share, pred2)
 Based on these outputs, we can see the first multiple linear regression model with White population share performed slightly better on the test data and also explains slightly more of the variation in the Democratic vote share in the test set than the second model. Therefore, even though Black and White population vote share display multicollinearity, removing one does not improve the predictive performance or error in the model.
 
 ###Random Forest and Bagging
+
+Random forests combine many decision trees, each trained on a bootstrap sample of the training data, and add a layer of randomness by considering a random subset of predictors at each split. The difference between random forests and multiple linear regression is that they can capture nonlinear relationships and interactions without having to specify them beforehand. This method is relevant to predicting democratic vote share because relationships between demographics and voting outcomes may not be linear, and there may also be interactions between demographics and 2024 vote share for Kamala Harris. Random forests may allow us to capture these complex relationships better than simple linear regression.
 
 ```{r}
 library(randomForest)
