@@ -550,3 +550,59 @@ sqrt(mean((yhat.rf -testing_data$dem_share)^2))
 ```
 
 When we reduce random forests to bagging by setting mtry equal to the number of predictors in the model, we get an even lower RMSE of around 0.0304. Bagging removes the random predictor selection component of random forests because the model now considers all predictors at every split, which for this test data, results in more accurate predictions that randomly selecting predictors to consider at each split.
+
+# GAM 
+```{r}
+install.packages("gam")
+```
+```{r}
+library(gam)
+```
+
+
+```{r}
+colnames(blockgroup_data)
+```
+```{r}
+install.packages("tidycensus")
+library(tidycensus)
+```
+```{r}
+library(dplyr)
+blockgroup_data = blockgroup_data |> 
+  mutate (
+    colom_share = G26USSDCOL/(G26USSDCOL + G26USSRHYS),
+    shift_left = colom_share - dem_share
+  )
+```
+
+```{r}
+linear_model <- lm(shift_left ~ B02001_001E + pct_white_alone + pct_black_or_african_american_alone + pct_asian_alone +  pct_below_poverty_level + pct_food_stamps + B25077_001E, data = blockgroup_data)
+```
+```{r}
+detach("package:gam", unload = TRUE)
+library(mgcv)
+```
+
+```{r}
+gam_1= gam(shift_left ~ B02001_001E + pct_white_alone + pct_black_or_african_american_alone + pct_asian_alone +  pct_below_poverty_level + pct_food_stamps + B25077_001E, data = blockgroup_data)
+```
+
+```{r}
+par(mfrow = c(1, 3))
+plot(gam , se = TRUE , col = "blue")
+```
+```{r}
+install.packages("mgcv")
+```
+
+```{r}
+gam_2 = mgcv::gam(shift_left ~ s(B02001_001E) + s(pct_white_alone) + s(pct_black_or_african_american_alone) + s(pct_asian_alone) + s(pct_below_poverty_level) + s(pct_food_stamps), data = blockgroup_data, method = "REML")
+```
+
+```{r}
+gam_2
+```
+
+
+
