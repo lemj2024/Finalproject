@@ -189,7 +189,7 @@ Merged_data <- Merged_data |>
 #View(Merged_data)
 ```
 
-Here, we are converting raw votes into proportions. First,we create `total_votes`, the combination of votes for all three Senate candidates. Then, we divide the total number of votes for Democrat Scott Colom, Independent Ty Pinkins, and Republican Cindy Hyde-Smith to get each candidates share of total votes. 
+Here, we are converting raw votes into proportions. First,we create `total_votes`, the combination of votes for all three Senate candidates. Then, we divide the total number of votes for each Democrat Scott Colom, Independent Ty Pinkins, and Republican Cindy Hyde-Smith by all three combined to get each candidates share of total votes. 
 
 ```{r}
 names(Merged_data)
@@ -349,7 +349,9 @@ LASSO is a method that can perform both shrinkage and variable selection in orde
 
 ##Method 1- Multiple Linear Regression using LASSO variable selection
 
-Train/test split explanation: For the train/test split, we used a 75/25 ratio to both retain enough observations to train the LASSO regression model while also keeping a quarter aside to evaluate predictive performance. Initial_split also randomly puts observations in training or testing data so there is a representative selection of all block groups rather than directly pulling from one group for the test and another for the train. We perform a train/test split ultimately to increase the model's generalizability so it is not tested on the same data that was used to fit the model.
+Train/test split explanation: For the train/test split, we used a 75/25 ratio to both retain enough observations to train the LASSO regression model while also keeping a quarter aside to evaluate predictive performance. Initial_split also randomly puts observations in training or testing data to try to procure a representative selection of all block groups rather than directly pulling from one group for the test and another for the train. We perform a train/test split ultimately to increase the model's generalizability so it is not tested on the same data that was used to fit the model.
+
+First, we will use a combination of LASSO variable selection and multiple linear regression to first select variables that minimize prediction error and then fit those predictors to a linear regression model and evaluate predictive performance using the reserved testing data. LASSO as a model applies a penalty to regression coefficients to reduce their magnitude and potentially eliminate variables that provide relatively little value to predictive accuracy. Using cross validation, we will identify the penalty parameter that minimizes prediction error in LASSO, and then determine which predictors to keep for MLR. Multiple Linear Regression then allows us to examine the direction and strength of predictor relationship with our outcome variable, Colom's vote share in the 2026 Mississippi midterms, while holding other variables constant. After creating models with the test data, we can test predictive performance using the 25 percent of reserved testing data. 
 
 ```{r}
 library(glmnet)
@@ -401,8 +403,11 @@ new_variables <- setdiff(new_variables, "(Intercept)")
 new_variables
 ```
 
-As shown by the fact that all variables remain, LASSO retained all six predictors at the selected penalty level, showing that non were reduced to zero during variable selection. We will therefore keep all variables when running the multiple linear regression, but retaining predictors still does not ensure that each predictor is linearly independent from another.
-
+As shown by the fact that all variables remain, LASSO retained all six predictors at the selected penalty level, showing that none were reduced to zero during variable selection. We will therefore keep all variables when running the multiple linear regression, but retaining predictors still does not ensure that each predictor is linearly independent from another.
+```{r}
+plot(lasso_cv)
+```
+Looking at the LASSO cross validation plot, we can see how the cross-validation was used in the method to select the optimal penalty parameter for our regression model. As shown in the decreasing exponential pattern, cross validation error decreases with penalty level. The fact that on the left side of the graph there is a sharp initial decline, we can see that when the penalty is large, LASSO applies stronger shrinkage to the regression coefficients. The left dashed line represents lambda.min, the penalty value that produces the lowest cross-validation error that we selected in order to prioritize predictive accuracy in the model. As shown in LASSO variable selection, no variables were eliminated at this level. Overall, selecting lambda.min allowed us to prioritize the penalty level that minimized error, as shown in the plot, while retaining all six predictors.
 ```{r}
 MLR_lasso1 <- lm(dem_share ~ harris24 + pct_black_or_african_american_alone + pct_white_alone + pct_asian_alone + pct_food_stamps + pct_below_poverty_level, data = train_data)
 summary(MLR_lasso1)
@@ -423,7 +428,7 @@ In interpreting VIF results, values below 5 are generally acceptable, and values
 MLR_lasso2 <- lm(dem_share ~ harris24 + pct_black_or_african_american_alone + pct_asian_alone + pct_food_stamps + pct_below_poverty_level, data = train_data)
 summary(MLR_lasso2)
 ```
-Interestingly, when we remove White population share from the model, Black population share  population share on food stamps become statistically insignificant. For Black population share, the coefficient importantly now represents its association with the Democratic vote share in 2026 without controlling for the White population share.
+Interestingly, when we remove White population share from the model, Black population share  and population share on food stamps become statistically insignificant. For Black population share, the coefficient importantly now represents its association with the Democratic vote share in 2026 without controlling for the White population share.
 
 Now, let's evaluate the models on the test data.
 
@@ -442,6 +447,28 @@ rsq_vec(testing_data$dem_share, pred2)
 ```
 Based on these outputs, we can see the first multiple linear regression model with White population share performed slightly better on the test data and also explains slightly more of the variation in the Democratic vote share in the test set than the second model. Therefore, even though Black and White population vote share display multicollinearity, removing one does not improve the predictive performance or error in the model.
 
+```{r}
+library(ggplot2)
+
+comparison_data <- data.frame(
+  actual = testing_data$dem_share,
+  MLR1 = pred1,
+  MLR2 = pred2)
+
+ggplot(comparison_data, aes(x = actual)) +
+  geom_point(aes(y = MLR1, color = "MLR1"), alpha = 0.5) +
+  geom_point(aes(y = MLR2, color = "MLR2"), alpha = 0.5) +
+  geom_abline(intercept = 0, slope = 1, color = "red") +
+  labs(
+    title = "MLR1 and MLR2: Predicted versus Actual Democratic Vote Share",
+    x = "Actual Democratic Vote Share",
+    y = "Predicted Democratic Vote Share",
+    color = "Model"
+  ) +
+  theme_minimal()
+```
+Finally, looking at this plot, we can see how accurately MLR1 and MLR2 predicted Democratic vote share in the 2026 Mississippi Senate election with the test data. As seen through the majority of observations clustering around the prediction line, the two models are able to generate predictions that are pretty close to the actual election results across census block groups. Since we noted in earlier analyses that vote share for Harris in the 2024 presidential election largely contribute to the high r-squared in the multiple linear regression models, this could be a large contributor to the close alignment between the predicted and actual data. Some observations especially deviate from the line around block groups with 50 to 60 percent vote share, but these prove to be outliers since the rest of the data is well aligned. This plot indicates that Multiple Linear Regression can be an effective predictor of Democratic vote share in the 2026 Mississippi Senate election using prior electoral outcomes and Census demographics.  
+
 ###Random Forest and Bagging
 
 Random forests combine many decision trees, each trained on a bootstrap sample of the training data, and add a layer of randomness by considering a random subset of predictors at each split. The difference between random forests and multiple linear regression is that they can capture nonlinear relationships and interactions without having to specify them beforehand. This method is relevant to predicting democratic vote share because relationships between demographics and voting outcomes may not be linear, and there may also be interactions between demographics and 2024 vote share for Kamala Harris. Random forests may allow us to capture these complex relationships better than simple linear regression.
@@ -459,11 +486,18 @@ yhat.rf <- predict(
   rf_votes, 
   newdata = testing_data)
 
+summary(yhat.rf)
+
 #Test RMSE
 sqrt(mean((yhat.rf -testing_data$dem_share)^2))
 ```
 
-The test root mean squared error for the random forest model with the default number of predictors in around 0.0337, which is lower than both previous multiple linear regression models. The RMSE for the MLR model with White population share of votes was around 0.0368, and without White population share was around 0.0374, so a new RMSE of 0.0337 is a substantial improvement in prediction error from multiple linear regression. These results suggest that allowing for nonlinear relationships and interactions between previous election results and demographic predictors may improve predictive power for Democratic vote share across census groups.
+```{r}
+plot(yhat.rf, testing_data$dem_share)
+abline(0,1)
+```
+
+The test root mean squared error for the random forest model with the default number of predictors in around 0.0337, which is lower than both previous multiple linear regression models. The RMSE for the MLR model with White population share of votes was around 0.0368, and without White population share was around 0.0374, so a new RMSE of 0.0337 is a substantial improvement in prediction error from multiple linear regression. These results suggest that allowing for nonlinear relationships and interactions between previous election results and demographic predictors may improve predictive power for Democratic vote share across census groups. Plotting the predicted values from the random forest model against actual values shows that the model generated predictions relatively close to the observed election results. There are a few outliers around observations like 0.3 and 0.7, but overall, the predictions and actual values generally align closely.
 
 ```{r}
 library(randomForest)
@@ -475,16 +509,21 @@ rf_votes2 <- randomForest(dem_share ~ .,
                          data = train_data,
                          importance = TRUE)
 
-yhat.rf2 <- predict(
+yhat.bag <- predict(
   rf_votes2, 
   newdata = testing_data)
 
+summary(yhat.bag)
+
 #Test RMSE
-sqrt(mean((yhat.rf2 -testing_data$dem_share)^2))
+sqrt(mean((yhat.bag -testing_data$dem_share)^2))
 ```
 
-When we reduce random forests to bagging by setting mtry equal to the number of predictors in the model, we get an even lower RMSE of around 0.0304. Bagging removes the random predictor selection component of random forests because the model now considers all predictors at every split, which for this test data, results in more accurate predictions that randomly selecting predictors to consider at each split.
-
+```{r}
+plot(yhat.bag, testing_data$dem_share)
+abline(0,1)
+```
+When we reduce random forests to bagging by setting mtry equal to the number of predictors in the model, we get an even lower RMSE of around 0.0304. Bagging removes the random predictor selection component of random forests because the model now considers all predictors at every split, which for this test data, results in more accurate predictions than randomly selecting predictors to consider at each split.
 
 
 ```{r}
