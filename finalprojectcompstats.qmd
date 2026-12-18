@@ -57,7 +57,7 @@ library(reticulate)
 py_config()
 ```
 ```{r}
-py_install("pandas")
+#py_install("pandas")
 ```
 
 ```{python}
@@ -343,6 +343,13 @@ ggplot(blockgroup_data,
   theme_minimal()
 ```
 
+```{r}
+blockgroup_data <- blockgroup_data |>
+  rename(GEOID = GEO_ID) |>
+  mutate(GEOID = as.character(GEOID))
+```
+
+
 #Models
 
 LASSO is a method that can perform both shrinkage and variable selection in order to minimize prediction error and penalize the absolute size of regression coefficients. In predicting the democratic vote share for Scott Colom in the 2026 Mississippi midterms, LASSO is helpful because we have multiple demographic predictors that may be correlated. Therefore, we want to determine which are most prominant in predicting democratic vote share while minimizing error. LASSO provides an opportunity to both reduce model complexity from our six variables and potentially limit overfitting.
@@ -359,6 +366,7 @@ library(tidymodels)
 
 lasso_data <- blockgroup_data |>
   select(
+    GEOID,
     dem_share,
     harris24,
     pct_white_alone,
@@ -378,7 +386,7 @@ testing_data = testing(testing_split)
 
 y_train <- train_data$dem_share
 x_train <- model.matrix(
-  dem_share ~ .,
+  dem_share ~ .- GEOID,
   data = train_data
 )[, -1]
 
@@ -478,7 +486,7 @@ library(randomForest)
 
 set.seed(154)
 
-rf_votes <- randomForest(dem_share ~ .,
+rf_votes <- randomForest(dem_share ~ . - GEOID,
                          data = train_data,
                          importance = TRUE)
 
@@ -504,7 +512,7 @@ library(randomForest)
 
 set.seed(154)
 
-rf_votes2 <- randomForest(dem_share ~ .,
+rf_votes2 <- randomForest(dem_share ~ . - GEOID,
                          mtry = 6,
                          data = train_data,
                          importance = TRUE)
@@ -536,56 +544,740 @@ sqrt(mean((yhat.rf2 -testing_data$dem_share)^2))
 When we reduce random forests to bagging by setting mtry equal to the number of predictors in the model, we get an even lower RMSE of around 0.0304. Bagging removes the random predictor selection component of random forests because the model now considers all predictors at every split, which for this test data, results in more accurate predictions that randomly selecting predictors to consider at each split.
 
 # GAM 
-```{r}
-install.packages("gam")
-```
-```{r}
-library(gam)
-```
-
+​​# GAM
 
 ```{r}
-colnames(blockgroup_data)
+install.packages("mgcv")
 ```
 ```{r}
-install.packages("tidycensus")
-library(tidycensus)
+library(mgcv)
 ```
+
 ```{r}
 library(dplyr)
 blockgroup_data = blockgroup_data |> 
   mutate (
     colom_share = G26USSDCOL/(G26USSDCOL + G26USSRHYS),
-    shift_left = colom_share - dem_share
+    shift_left = 100*(colom_share - dem_share)
   )
 ```
 
 ```{r}
-linear_model <- lm(shift_left ~ B02001_001E + pct_white_alone + pct_black_or_african_american_alone + pct_asian_alone +  pct_below_poverty_level + pct_food_stamps + B25077_001E, data = blockgroup_data)
-```
-```{r}
-detach("package:gam", unload = TRUE)
-library(mgcv)
+blockgroup_data <- blockgroup_data |>
+  mutate(
+    pct_income_under_25k =
+      (B19001_002E + B19001_003E +
+       B19001_004E + B19001_005E) / B19001_001E,
+
+    pct_income_25k_50k =
+      (B19001_006E + B19001_007E +
+       B19001_008E + B19001_009E) / B19001_001E,
+
+    pct_income_50k_100k =
+      (B19001_010E + B19001_011E +
+       B19001_012E + B19001_013E) / B19001_001E,
+
+    pct_income_over_100k =
+      (B19001_014E + B19001_015E +
+       B19001_016E + B19001_017E) / B19001_001E
+  )
 ```
 
 ```{r}
-gam_1= gam(shift_left ~ B02001_001E + pct_white_alone + pct_black_or_african_american_alone + pct_asian_alone +  pct_below_poverty_level + pct_food_stamps + B25077_001E, data = blockgroup_data)
+colnames(blockgroup_data)
+```
+
+
+```{r}
+ gam_data <- blockgroup_data |>
+  select(
+    GEOID,
+    shift_left,
+    pct_income_under_25k,
+    pct_income_25k_50k,
+    pct_income_50k_100k, 
+    pct_income_over_100k,
+    pct_white_alone,
+    pct_black_or_african_american_alone,
+    pct_asian_alone,
+    pct_below_poverty_level,
+    pct_food_stamps, 
+    B02001_001E, 
+    B25077_001E, 
+    harris24, 
+    trump24,
+    colom_share
+  ) |>
+  na.omit()
+
+set.seed(47)
+
+testing_split <- gam_data |>
+  initial_split(prop = 0.75)
+train_data_gam = training(testing_split)
+testing_data_gam = testing(testing_split)
+```
+
+
+```{r}
+plot(
+  train_data_gam$pct_white_alone,
+  train_data_gam$pct_black_or_african_american_alone,
+  xlab = "White population proportion",
+  ylab = "Black population proportion"
+)
+```
+
+My goal was to first model shift left using a GAM. My hope was that using a method that could combine nonlinear relationships would help 
+
+```{r}
+gam_2 = mgcv::gam(shift_left ~ B02001_001E + pct_white_alone +  pct_black_or_african_american_alone + pct_asian_alone + pct_below_poverty_level + pct_food_stamps + pct_income_under_25k +  pct_income_25k_50k + pct_income_50k_100k + harris24 + trump24, data = train_data_gam, method = "REML")
 ```
 
 ```{r}
-par(mfrow = c(1, 3))
-plot(gam , se = TRUE , col = "blue")
-```
-```{r}
-install.packages("mgcv")
+summary(gam_2)
 ```
 
 ```{r}
-gam_2 = mgcv::gam(shift_left ~ s(B02001_001E) + s(pct_white_alone) + s(pct_black_or_african_american_alone) + s(pct_asian_alone) + s(pct_below_poverty_level) + s(pct_food_stamps), data = blockgroup_data, method = "REML")
+gam_3 = mgcv::gam(shift_left ~ s(B02001_001E) + s(pct_white_alone) +  s(pct_black_or_african_american_alone) + s(pct_asian_alone) + s(pct_below_poverty_level) + s(pct_food_stamps) + s(pct_income_under_25k) +  s(pct_income_25k_50k) + s(pct_income_50k_100k) + s(harris24), data = train_data_gam, method = "REML")
 ```
 
 ```{r}
-gam_2
+summary(gam_3)
+```
+```{r}
+gam_5 = mgcv::gam(shift_left ~ s(B02001_001E) + s(pct_white_alone) +  s(pct_black_or_african_american_alone) + s(pct_asian_alone) + s(pct_below_poverty_level) + s(pct_food_stamps) + s(pct_income_under_25k) + s(pct_income_50k_100k) + s(harris24), data = train_data_gam, method = "REML")
+summary(gam_5)
+```
+```{r}
+gam_6 = mgcv::gam(shift_left ~ s(pct_white_alone) +  s(pct_black_or_african_american_alone) + s(pct_asian_alone) + s(pct_below_poverty_level) + s(pct_food_stamps) + s(pct_income_under_25k) + s(pct_income_50k_100k) + s(harris24), data = train_data_gam, method = "REML")
+summary(gam_6)
+```
+```{r}
+gam_7 = mgcv::gam(shift_left ~ s(pct_white_alone) +  s(pct_black_or_african_american_alone) + s(pct_asian_alone) + s(pct_below_poverty_level)  +s(pct_food_stamps) + s(pct_income_under_25k)+ s(harris24), data = train_data_gam, method = "REML")
+summary(gam_7)
+```
+```{r}
+gam_8 = mgcv::gam(shift_left ~ s(pct_white_alone) +  s(pct_black_or_african_american_alone) + s(pct_asian_alone)  +s(pct_food_stamps) + s(pct_income_under_25k)+ s(harris24), data = train_data_gam, method = "REML")
+summary(gam_8)
+```
+
+```{r}
+gam_9 = mgcv::gam(shift_left ~ s(pct_white_alone) +  s(pct_black_or_african_american_alone) + s(pct_food_stamps) + s(pct_income_under_25k) + s(harris24), data = train_data_gam, method = "REML")
+summary(gam_9)
+```
+```{r}
+gam_10= mgcv::gam(shift_left ~ s(pct_white_alone) +  s(pct_black_or_african_american_alone) + s(pct_food_stamps) + s(harris24), data = train_data_gam, method = "REML")
+summary(gam_10)
+```
+```{r}
+gam_final= mgcv::gam(shift_left ~ s(pct_white_alone) +  s(pct_black_or_african_american_alone) + s(harris24), data = train_data_gam, method = "REML")
+summary(gam_final)
+```
+
+
+
+```{r}
+summary(gam_final)
+concurvity(gam_final, full = TRUE)
+gam.check(gam_final)
+```
+```{r}
+plot(gam_final)
+```
+
+ This model had an incredibly low R^2. I then chose to switch from shift left to predicting colom vote share without harris. 
+
+
+##
+
+```{r}
+colom_gam_no_harris= mgcv::gam(colom_share ~ s(B02001_001E) + s(pct_white_alone) +  s(pct_black_or_african_american_alone) + s(pct_asian_alone) + s(pct_below_poverty_level) + s(pct_food_stamps) + s(pct_income_under_25k) +  s(pct_income_25k_50k) + s(pct_income_50k_100k), data = train_data_gam, method = "REML", family = quasibinomial(link = "logit"))
+
+```
+
+```{r}
+summary(colom_gam_no_harris)
+```
+```{r}
+summary(colom_gam_no_harris)
+concurvity(colom_gam_no_harris, full = TRUE)
+gam.check(colom_gam_no_harris)
+```
+```{r}
+colom_gam_no_harris_2 = mgcv::gam(colom_share ~ s(B02001_001E) + s(pct_white_alone) +  s(pct_black_or_african_american_alone) + s(pct_asian_alone) + s(pct_below_poverty_level) + s(pct_food_stamps) + s(pct_income_under_25k) + s(pct_income_50k_100k), data = train_data_gam, method = "REML", family = quasibinomial(link = "logit"))
+summary(colom_gam_no_harris_2)
+```
+```{r}
+colom_gam_no_harris_3 = mgcv::gam(colom_share ~ s(B02001_001E) + s(pct_white_alone) +  s(pct_black_or_african_american_alone) + s(pct_asian_alone) + s(pct_below_poverty_level) + s(pct_food_stamps) + s(pct_income_under_25k), data = train_data_gam, method = "REML", family = quasibinomial(link = "logit"))
+summary(colom_gam_no_harris_3)
+```
+```{r}
+plot(colom_gam_no_harris_3)
+```
+
+My next step is to check if the predictors are heavily correlated-- and I predict many will be. 
+```{r}
+predictors <- train_data_gam |>
+  dplyr::select(
+    B02001_001E,
+    pct_white_alone,
+    pct_black_or_african_american_alone,
+    pct_asian_alone,
+    pct_below_poverty_level,
+    pct_food_stamps,
+    pct_income_under_25k,
+    pct_income_25k_50k,
+    pct_income_50k_100k
+  )
+
+cor_matrix <- cor(
+  predictors,
+  use = "complete.obs"
+)
+
+round(cor_matrix, 2)
+```
+Given this, I will exclude `pct_income_under_25k`, `pct_food_stamps`, and `pct_white_alone`. 
+
+```{r}
+colom_gam_no_harris_4 = mgcv::gam(colom_share ~ s(B02001_001E) +  s(pct_black_or_african_american_alone) + s(pct_asian_alone) + s(pct_below_poverty_level), data = train_data_gam, method = "REML", family = quasibinomial(link = "logit"))
+summary(colom_gam_no_harris_4)
+```
+
+
+
+```{r}
+install.packages("corrplot")
+library(corrplot)
+
+corrplot(
+  cor_matrix,
+  method = "color",
+  type = "upper",
+  addCoef.col = "black",
+  tl.cex = 0.7,
+  number.cex = 0.7
+)
+```
+
+I then wanted to compare the predictive power to a glm. 
+
+```{r}
+colom_no_harris_glm= glm(colom_share ~ B02001_001E +  pct_black_or_african_american_alone+ pct_asian_alone + pct_below_poverty_level, data = train_data_gam, family = quasibinomial(link = "logit"))
+```
+
+```{r}
+summary(colom_no_harris_glm)
+```
+
+```{r}
+plot(colom_no_harris_glm)
+```
+
+
+```{r}
+anova(colom_no_harris_glm, colom_gam_no_harris_4, test = "Chisq")
+```
+
+
+
+```{r}
+plot(
+  colom_gam_no_harris_4,
+  pages = 1,
+  shade = TRUE,
+  seWithMean = TRUE,
+  rug = TRUE,
+  scale = 0
+)
+```
+
+
+```{r}
+pred_gam_colom <- predict(
+  colom_gam_no_harris_4,
+  newdata = testing_data_gam,
+  type = "response"
+)
+
+```
+
+
+```{r}
+plot(
+  testing_data_gam$colom_share,
+  pred_gam_colom,
+  xlab = "Observed Colom Vote Share",
+  ylab = "Predicted Colom Vote Share",
+  main = "GAM Predictive Performance",
+  pch = 19,
+  col = adjustcolor("lightgreen", alpha.f = 0.4),
+  xlim = c(0, 1),
+  ylim = c(0, 1),
+  asp = 1
+)
+
+abline(0, 1, col = "blue", lty = 2)
+```
+```{r}
+results <- data.frame(
+  actual = testing_data_gam$colom_share,
+  predicted = pred_gam_colom
+)
+
+results <- na.omit(results)
+
+head(results)
+```
+
+
+```{r}
+mse<- mean((results$actual-results$predicted)^2)
+mse
+```
+
+```{r}
+r2 <- 1 -
+  sum((results$actual-results$predicted)^2) /
+  sum((results$actual-mean(results$actual))^2)
+
+r2
+```
+
+```{r}
+pred_train_colom <- predict(
+  colom_gam_no_harris_4,
+  newdata = train_data_gam,
+  type = "response"
+)
+
+train_results <- data.frame(
+  actual = train_data_gam$colom_share,
+  predicted = pred_train_colom
+)
+
+train_results <- na.omit(train_results)
+
+mse_train <- mean(
+  (train_results$actual-train_results$predicted)^2
+)
+
+r2_train <- 1 -
+  sum((train_results$actual-train_results$predicted)^2) /
+  sum((train_results$actual-mean(train_results$actual))^2)
+
+mse_train
+r2_train
+```
+
+```{r}
+results <- data.frame(
+  actual = testing_data_gam$colom_share,
+
+  GAM = predict(
+    colom_gam_no_harris_4,
+    newdata = testing_data_gam,
+    type = "response"
+  ),
+
+  Logistic = predict(
+    colom_no_harris_glm,
+    newdata = testing_data_gam,
+    type = "response"
+  )
+)
+
+results <- na.omit(results)
+
+evaluate <- function(actual, predicted) {
+  c(
+    MSE = mean((actual - predicted)^2),
+    RMSE = sqrt(mean((actual - predicted)^2)),
+    R2 = 1 - sum((actual - predicted)^2) /
+      sum((actual - mean(actual))^2)
+  )
+}
+
+rbind(
+  GAM = evaluate(results$actual,results$GAM),
+  Logistic = evaluate(results$actual,results$Logistic)
+)
+```
+
+
+
+# Shiny App 
+
+```{r}
+install.packages("shiny")
+```
+
+```{r}
+library(tigris)
+library(sf)
+library(dplyr)
+
+ms_bg <- block_groups(
+  state = "MS",
+  year = 2024,
+  cb = TRUE
+)
+```
+```{r}
+colnames(ms_bg)
+```
+```{r}
+blockgroup_data = blockgroup_data |> 
+  mutate(
+    Hyde_Smith_prop = (G26USSRHYS) / (G26USSRHYS + G26USSDCOL)
+  )
+```
+
+
+```{r}
+install.packages("leaflet")
+```
+```{r}
+library(sf)
+ms_election <- st_transform(ms_election, 4326)
+```
+
+```{r}
+lili_predictions <- data.frame(
+  GEOID = testing_data$GEOID,
+  lasso1_pred = as.numeric(pred1),
+  lasso2_pred = as.numeric(pred2),
+  rf_pred = as.numeric(yhat.rf),
+  bag_pred = as.numeric(yhat.bag)
+)
+```
+
+```{r}
+gam_predictions <- data.frame(
+  GEOID = testing_data_gam$GEOID,
+  gam_pred = as.numeric(pred_gam_colom)
+)
+```
+
+```{r}
+ms_election <- ms_bg |>
+  left_join(blockgroup_data, by = "GEOID") |>
+  left_join(lili_predictions, by = "GEOID") |>
+  left_join(gam_predictions, by = "GEOID") |>
+  st_transform(4326)
+```
+
+
+```{r}
+ui <- navbarPage(
+  title = "Mississippi Senate Election Analysis",
+
+  # TAB 1: Election Results
+  tabPanel(
+    "Election Results",
+
+    sidebarLayout(
+      sidebarPanel(
+        h3("Election Results"),
+        p("The 2026 midterms elections were characterized by the dramatic shift towards Democrats in comparison to the 2024 presidential elections. One of the more surprising election results was Scott Colom winning Mississippi's senate race against incumbnet Cindy Hyde-Smith. The election was quite close, but Colom won by around 8,000 votes and became the first Black senator from Mississippi since the 1800s and first Democrat since the 1980s to win.")
+      ),
+
+      mainPanel(
+        leafletOutput("election_map", height = "650px")
+      )
+    )
+  ),
+
+  # TAB 2: Demographics
+  tabPanel(
+    "Demographics",
+
+    sidebarLayout(
+      sidebarPanel(
+        selectInput(
+          inputId = "demographic",
+          label = "Select a demographic variable:",
+          choices = c(
+            "White Population Share" = "pct_white_alone",
+            "Black Population Share" =
+              "pct_black_or_african_american_alone",
+            "Poverty Rate" = "pct_below_poverty_level",
+            "Population on Food Stamps" = "pct_food_stamps", 
+            "Proportion of Population with Income Over 100k" = "pct_income_over_100k"
+          )
+        )
+      ),
+
+      mainPanel(
+        leafletOutput("demographic_map"),
+        plotOutput("demographic_plot")
+      )
+    )
+  ),
+
+  # TAB 3: Statistical Models
+  tabPanel(
+    "Statistical Models",
+
+    sidebarLayout(
+      sidebarPanel(
+        selectInput(
+          inputId = "model",
+          label = "Select a statistical model:",
+          choices = c(
+            "GAM", 
+            "LASSO", 
+            "Random Forest and Bagging"
+          )
+        )
+      ),
+
+      mainPanel(
+        h3("Model Summary"),
+        verbatimTextOutput("model_summary"),
+
+        h3("Model Visualization"),
+        plotOutput("model_plot"),
+
+        h3("Predicted Vote Share"),
+        leafletOutput("prediction_map")
+      )
+    )
+  )
+)
+```
+
+
+
+```{r}
+server <- function(input, output, session) {
+
+  # TAB 1: ELECTION RESULTS
+
+  output$election_map <- renderLeaflet({
+
+    pal <- colorBin(
+    "RdBu",
+    domain = c(0,1)
+    )
+
+  
+  labels <- sprintf(
+    "Block Group %s: %.1f%%",
+    ms_election$GEOID,
+    ms_election$colom_share * 100
+  ) |>
+    lapply(htmltools::HTML)
+
+  
+  leaflet(ms_election) |>
+    addTiles() |>
+    addPolygons(
+      fillColor = ~pal(colom_share),
+      color = "white",
+      weight = 0.5,
+      fillOpacity = 0.7,
+      label = labels
+    ) |>
+    leaflet::addLegend(
+      pal = pal,
+      values = ~colom_share,
+      opacity = 0.7,
+      title = "Colom Vote Share"
+    )
+
+  })
+
+
+  # TAB 2: DEMOGRAPHICS
+
+  output$demographic_map <- renderLeaflet({
+
+    values <- ms_election[[input$demographic]]
+
+    pal <- colorBin(
+    "YlOrRd",
+    domain = c(0,1)
+    )
+
+    labels <- sprintf(
+    "Block Group %s: %.1f%%",
+    ms_election$GEOID,
+    values* 100
+  ) |>
+    lapply(htmltools::HTML)
+
+      leaflet(ms_election) |>
+    addTiles() |>
+    addPolygons(
+      fillColor = ~pal(values),
+      color = "white",
+      weight = 0.5,
+      fillOpacity = 0.7,
+      label = labels
+    ) |>
+    leaflet::addLegend(
+      pal = pal,
+      values = ~values,
+      opacity = 0.7,
+      title = input$demographic 
+    )
+
+  })
+
+
+  output$demographic_plot <- renderPlot({
+
+    ggplot(ms_election,
+         aes(x = .data[[input$demographic]],
+             y = colom_share)) +
+    geom_point(alpha = 0.3) +
+    geom_smooth(method = "loess", se = TRUE) +
+    labs(
+      x = input$demographic,
+      y = "Colom Vote Share",
+      title = "Demographics and Vote Share"
+    ) +
+    theme_minimal()
+
+  })
+
+
+  # TAB 3: STATISTICAL MODELS
+
+  selected_model <- reactive({
+
+    if (input$model == "Random Forest and Bagging") {
+      rf_votes2
+      
+    } else if (input$model == "LASSO"){
+      MLR_lasso1
+      
+    } else {
+      colom_gam_no_harris_4
+    }
+
+  })
+
+
+  output$model_summary <- renderPrint({
+
+    summary(selected_model())
+
+  })
+
+
+  output$model_plot <- renderPlot({
+
+  if (input$model == "GAM") {
+
+    plot(
+      testing_data_gam$colom_share,
+      pred_gam_colom,
+      xlab = "Observed Colom Vote Share",
+      ylab = "Predicted Colom Vote Share",
+      main = "GAM Predictive Performance",
+      pch = 19,
+      col = adjustcolor("lightgreen", alpha.f = 0.4),
+      xlim = c(0, 1),
+      ylim = c(0, 1),
+      asp = 1
+    )
+
+    abline(0, 1, col = "blue", lty = 2)
+
+  } else if (input$model == "LASSO") {
+
+    ggplot(comparison_data, aes(x = actual)) +
+      geom_point(aes(y = MLR1, color = "MLR1"), alpha = 0.5) +
+      geom_point(aes(y = MLR2, color = "MLR2"), alpha = 0.5) +
+      geom_abline(intercept = 0, slope = 1, color = "red") +
+      labs(
+        title = "MLR1 and MLR2: Predicted versus Actual Vote Share",
+        x = "Actual Democratic Vote Share",
+        y = "Predicted Democratic Vote Share",
+        color = "Model"
+      ) +
+      theme_minimal()
+
+  } else {
+
+    plot(
+      testing_data$dem_share,
+      yhat.bag,
+      xlab = "Observed Democratic Vote Share",
+      ylab = "Predicted Democratic Vote Share",
+      main = "Bagging Predictive Performance",
+      pch = 19,
+      col = adjustcolor("lightblue", alpha.f = 0.4),
+      xlim = c(0, 1),
+      ylim = c(0, 1),
+      asp = 1
+    )
+
+    abline(0, 1, col = "blue", lty = 2)
+
+  }
+
+})
+
+
+  output$prediction_map <- renderLeaflet({
+
+  if (input$model == "GAM") {
+
+    values <- ms_election$gam_pred
+    legend_title <- "Predicted Two-Party Vote Share"
+
+  } else if (input$model == "LASSO") {
+
+    values <- ms_election$lasso1_pred
+    legend_title <- "Predicted Overall Vote Share"
+
+  } else {
+
+    values <- ms_election$bag_pred
+    legend_title <- "Predicted Overall Vote Share"
+
+  }
+
+  pal <- colorBin(
+    "RdBu",
+    domain = c(0, 1),
+    bins = seq(0, 1, by = 0.1),
+    na.color = "lightgray"
+  )
+
+  labels <- sprintf(
+    "Block Group %s: %.1f%%",
+    ms_election$GEOID,
+    values * 100
+  ) |>
+    lapply(htmltools::HTML)
+
+  leaflet(ms_election) |>
+    addTiles() |>
+    addPolygons(
+      fillColor = pal(values),
+      color = "white",
+      weight = 0.5,
+      fillOpacity = 0.7,
+      label = labels
+    ) |>
+    leaflet::addLegend(
+      pal = pal,
+      values = values,
+      opacity = 0.7,
+      title = legend_title,
+      na.label = "Not in testing data"
+    )
+
+})
+  
+
+}
+shinyApp(ui = ui, server = server)
 ```
 
 
