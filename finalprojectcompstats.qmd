@@ -505,7 +505,7 @@ plot(yhat.rf, testing_data$dem_share)
 abline(0,1)
 ```
 
-The test root mean squared error for the random forest model with the default number of predictors in around 0.0337, which is lower than both previous multiple linear regression models. The RMSE for the MLR model with White population share of votes was around 0.0368, and without White population share was around 0.0374, so a new RMSE of 0.0337 is a substantial improvement in prediction error from multiple linear regression. These results suggest that allowing for nonlinear relationships and interactions between previous election results and demographic predictors may improve predictive power for Democratic vote share across census groups. Plotting the predicted values from the random forest model against actual values shows that the model generated predictions relatively close to the observed election results. There are a few outliers around observations like 0.3 and 0.7, but overall, the predictions and actual values generally align closely.
+The test root mean squared error for the random forest model with the default number of predictors is around 0.0337, which is lower than both previous multiple linear regression models. The RMSE for the MLR model with White population share of votes was around 0.0368, and without White population share was around 0.0374, so a new RMSE of 0.0337 is a substantial improvement in prediction error from multiple linear regression. These results suggest that allowing for nonlinear relationships and interactions between previous election results and demographic predictors may improve predictive power for Democratic vote share across census groups. Plotting the predicted values from the random forest model against actual values shows that the model generated predictions relatively close to the observed election results. There are a few outliers around observations like 0.3 and 0.7, but overall, the predictions and actual values generally align closely.
 
 ```{r}
 library(randomForest)
@@ -940,7 +940,7 @@ install.packages("leaflet")
 ```
 ```{r}
 library(sf)
-ms_election <- st_transform(ms_election, 4326)
+#ms_election <- st_transform(ms_election, 4326)
 ```
 
 ```{r}
@@ -966,6 +966,9 @@ ms_election <- ms_bg |>
   left_join(lili_predictions, by = "GEOID") |>
   left_join(gam_predictions, by = "GEOID") |>
   st_transform(4326)
+```
+```{r}
+library(shiny)
 ```
 
 
