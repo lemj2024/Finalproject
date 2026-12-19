@@ -1,0 +1,14 @@
+name: Finalproject
+title: Finalproject
+username: etnewman
+account: etnewman
+server: shinyapps.io
+hostUrl: https://api.shinyapps.io/v1
+appId: 18660843
+appGuid:
+bundleId: 12965792
+url: https://etnewman.shinyapps.io/Finalproject/
+version: 1
+asMultiple: FALSE
+asStatic: FALSE
+ignoredFiles: output.csv
