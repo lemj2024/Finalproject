@@ -63,6 +63,21 @@ The observations in the bagging plot also slightly condense even more around the
 
 This is interesting because random forests attempt to decrease variance by reducing correlation between trees, but in the case of predicting Democratic vote share for Scott Colom, variance seems to be lower when considering all six predictors at every split.
 
+For General Additive Models, we used the the mgcv package and fit our data using “m-clark.githhub,io/generalized-additive-models" code as a guide. The original intention was to model the shift left in votes from Harris to Colom by taking the difference, so we first created a linear model and then used backwards stepwise selection to reduce the number of predictors until there were only significant predictors left. This resulted in a model with the proportion of white-identifying residents, the proportion of black-identifying residents, and the Harris 2024 vote share. This model had a R squared of 0.131, so we decided to model something different.  
+
+Again, we modeled the proportion of voters for Scott Colom but chose to leave the Harris 2024 vote share out of the model. The Harris 2024 vote share was such a powerful predictor that it didn’t allow us to properly evaluate the predictive power of the other variables. We were hoping that GAMs would allow us to capture non-linear relationships with vote share in each of the predictors to create a powerful model. 
+Because vote share is restricted between 0 and 1, we were hoping to use something like logistic regression—but rather than a binary response variable, the response was itself a proportion. After some research, we found that the quasibinomial distribution works well in this situation and found implementation in GLMs. This also worked with GAMs, and it allowed us to create a GLM with the same final predictors as our GAM model to evaluate how an additive model performed in comparison to a similar linear model. Similarly to before, we used backwards stepwise selection to select only significant predictors. After removing insignificant predictors, we then checked for correlated predictors and found that the proportion of the population that identified as Black was highly correlated with the proportion of the population that identified as white, so the predictor for white vote was removed. The proportion of voters on food stamps and proportion of income under $25,000 was also removed since they were highly correlated with poverty level. The model was then compared to the GLM.  
+
+Using the plots of each smoothing function, we can examine the relationship of each covariate with the Colom vote share. The function of population, B02001_001E illustrates that originally vote share decreases with population size, but levels off. The EDF of 2.49 indicates a nonlinear relationship. The function of proportion of Black residents illustrates that there is a strong, positive relationship between the two. The EDF of 6.766 indicates a nonlinear relationship. The relationship between the proportion of Asian voters and the vote share initially increases but then falls. However, the estimates become less accurate as the population share increases. A EDF of 3.16 indicates a nonlinear relationship. The relationship between poverty level and vote share for Colom is initially decreasing slowly but then increases; the EDF of 3.467 indicates a nonlinear relationship. At higher poverty levels, the estimates are less certain. 
+
+<img width="1259" height="778" alt="image" src="https://github.com/user-attachments/assets/526ae14b-a282-4244-87d0-9bf3741e7c74" />
+
+	The model also performed well at prediction, with an MSE of 0.0171 and an R squared of 0.738. The predictive performance model confirms this. 
+
+<img width="973" height="601" alt="image" src="https://github.com/user-attachments/assets/9853519c-dc9a-439a-96c6-0d80c5d09d66" />
+
+
+
 For more information about plots and models, check out our shiny app: [insert link]\
 
 These are the directions for how to reproduce our work:\
